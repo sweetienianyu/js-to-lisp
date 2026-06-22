@@ -1,0 +1,158 @@
+import { createInterpreter, evalString, formatLisp } from './src/index.js';
+
+const env = createInterpreter();
+
+const tests = [
+  ['(+ 1 2 3)', '6'],
+  ['(defun factorial (n) (if (<= n 1) 1 (* n (factorial (- n 1)))))', 'FACTORIAL'],
+  ['(factorial 5)', '120'],
+  ['(let ((x 10) (y 20)) (+ x y))', '30'],
+  ['(let* ((x 10) (y (* x 2))) (+ x y))', '30'],
+  ['(mapcar (lambda (x) (* x x)) (list 1 2 3 4 5))', '(1 4 9 16 25)'],
+  ['(format nil "Hello, ~A!" "World")', '"Hello, World!"'],
+  ['(reduce (function +) (list 1 2 3 4 5))', '15'],
+  ["(reduce #'+ (list 1 2 3 4 5))", '15'],
+  ['(if t 1 2)', '1'],
+  ['(if nil 1 2)', '2'],
+  ['(cond (t 1) (t 2))', '1'],
+  ['(when t 42)', '42'],
+  ['(unless t 42)', 'NIL'],
+  ['(and 1 2 3)', '3'],
+  ['(or nil nil 3)', '3'],
+  ['(list 1 2 3)', '(1 2 3)'],
+  ['(car (list 1 2 3))', '1'],
+  ['(cdr (list 1 2 3))', '(2 3)'],
+  ['(cons 1 (list 2 3))', '(1 2 3)'],
+  ['(append (list 1 2) (list 3 4))', '(1 2 3 4)'],
+  ['(reverse (list 1 2 3))', '(3 2 1)'],
+  ['(length (list 1 2 3 4 5))', '5'],
+  ['(nth 2 (list 1 2 3 4 5))', '3'],
+  ['(member 3 (list 1 2 3 4 5))', '(3 4 5)'],
+  ['(assoc :b (list (cons :a 1) (cons :b 2)))', '(:B . 2)'],
+  ['(string-upcase "hello")', '"HELLO"'],
+  ['(string-downcase "WORLD")', '"world"'],
+  ['(string= "abc" "abc")', 'T'],
+  ['(string< "abc" "abd")', 'T'],
+  ['(concatenate (quote string) "hello" " " "world")', '"hello world"'],
+  ['(format nil "The answer is ~D" 42)', '"The answer is 42"'],
+  ['(format nil "~A and ~A" 1 2)', '"1 and 2"'],
+  ['(defmacro when2 (test body) (list (quote if) test body))', 'WHEN2'],
+  ['(when2 t 42)', '42'],
+  ['(defvar *x* 10)', '*X*'],
+  ['*x*', '10'],
+  ['(setq *x* 20)', '20'],
+  ['*x*', '20'],
+  ['(defparameter *y* 100)', '*Y*'],
+  ['*y*', '100'],
+  ['(block test (return-from test 42))', '42'],
+  ['(let ((sum 0)) (dotimes (i 5) (setq sum (+ sum i))) sum)', '10'],
+  ['(let ((result nil)) (dolist (x (list 1 2 3)) (setq result (cons x result))) (reverse result))', '(1 2 3)'],
+  ['(multiple-value-bind (a b) (values 1 2) (+ a b))', '3'],
+  ['(defun safe-div (a b) (ignore-errors (/ a b)))', 'SAFE-DIV'],
+  ['(safe-div 10 2)', '5'],
+  ['(safe-div 10 0)', 'NIL'],
+  ['(let ((x 5)) (cond ((> x 3) (quote big)) ((> x 1) (quote small)) (t (quote tiny))))', 'BIG'],
+  ['(case 2 (1 (quote one)) (2 (quote two)) (3 (quote three)))', 'TWO'],
+  ['(type-of 42)', 'INTEGER'],
+  ['(type-of 3.14)', 'FLOAT'],
+  ['(type-of "hello")', 'STRING'],
+  ['(type-of (list 1 2))', 'CONS'],
+  ['(integerp 42)', 'T'],
+  ['(stringp "hello")', 'T'],
+  ['(listp (list 1 2))', 'T'],
+  ['(null nil)', 'T'],
+  ['(eq (quote a) (quote a))', 'T'],
+  ['(eql 3 3)', 'T'],
+  ['(equal (list 1 2 3) (list 1 2 3))', 'T'],
+  ['(not nil)', 'T'],
+  ['(abs -5)', '5'],
+  ['(max 1 2 3)', '3'],
+  ['(min 1 2 3)', '1'],
+  ['(mod 10 3)', '1'],
+  ['(rem 10 3)', '1'],
+  ['(expt 2 10)', '1024'],
+  ['(sqrt 16)', '4'],
+  ['(sort (list 3 1 2) (lambda (a b) (< a b)))', '(1 2 3)'],
+  ['(remove 2 (list 1 2 3 2 4))', '(1 3 4)'],
+  ['(remove-if (lambda (x) (> x 2)) (list 1 2 3 4 5))', '(1 2)'],
+  ['(find 3 (list 1 2 3 4 5))', '3'],
+  ['(count 2 (list 1 2 2 3 2))', '3'],
+  ['(position 3 (list 1 2 3 4 5))', '2'],
+  ['(subseq (list 1 2 3 4 5) 1 3)', '(2 3)'],
+  ['(subseq "hello world" 0 5)', '"hello"'],
+  ['(make-hash-table)', '#<HASH-TABLE>'],
+  ['(let ((h (make-hash-table))) (setf (gethash :a h) 1) (gethash :a h))', '1'],
+  ['(defstruct point x y)', 'POINT'],
+  ['(let ((p (make-point :x 1 :y 2))) (point-x p))', '1'],
+  ['(coerce (list 1 2 3) (quote vector))', '#(1 2 3)'],
+  ['(vector 1 2 3)', '#(1 2 3)'],
+  ['(aref (vector 1 2 3) 1)', '2'],
+  ['(char-code #\\A)', '65'],
+  ['(code-char 65)', '#\\A'],
+  ['(char-upcase #\\a)', '#\\A'],
+  ['(string (quote hello))', '"HELLO"'],
+  ['(mapcar (lambda (x) (1+ x)) (list 1 2 3))', '(2 3 4)'],
+  ['(apply (quote +) (list 1 2 3))', '6'],
+  ['(funcall (quote +) 1 2 3)', '6'],
+  ['(every (lambda (x) (> x 0)) (list 1 2 3))', 'T'],
+  ['(some (lambda (x) (> x 2)) (list 1 2 3))', 'T'],
+  ['(let ((x 5)) (incf x))', '6'],
+  ['(let ((x 5)) (decf x))', '4'],
+  ['(let ((x 5)) (incf x 10))', '15'],
+  ['(let ((stack nil)) (push 1 stack) (push 2 stack) stack)', '(2 1)'],
+  ['(let ((stack (list 1 2 3))) (pop stack))', '1'],
+  ['(let ((x 10) (y 20)) (rotatef x y) (list x y))', '(20 10)'],
+  ['(let ((x 5)) (typecase x (integer "int") (string "str")))', '"int"'],
+  ['(when-let ((x 5)) x)', '5'],
+  ['(if-let ((x 5)) x 0)', '5'],
+  ['(loop for x in (list 1 2 3) collect (* x x))', '(1 4 9)'],
+  ['(loop for x from 1 to 5 collect x)', '(1 2 3 4 5)'],
+  ['(loop for x from 1 to 5 sum x)', '15'],
+  ['(loop for x in (list 1 2 3 4 5) when (> x 2) collect x)', '(3 4 5)'],
+  ['(do ((i 0 (1+ i)) (sum 0 (+ sum i))) ((= i 5) sum))', '10'],
+  ['(let ((x 10)) (symbol-value (quote x)))', '10'],
+  ['(defun counter () (let ((c 0)) (lambda () (incf c))))', 'COUNTER'],
+  ['(let ((c (counter))) (funcall c) (funcall c) (funcall c))', '3'],
+  ['(labels ((double (x) (* x 2))) (double 5))', '10'],
+  ['(flet ((double (x) (* x 2))) (double 5))', '10'],
+  ['(defmacro my-when (test &body body) (list (quote if) test (cons (quote progn) body)))', 'MY-WHEN'],
+  ['(my-when t 1 2 3)', '3'],
+  ['(let ((x 10)) (case x (5 "five") (10 "ten") (t "other")))', '"ten"'],
+  ['(mapcar (lambda (x) (cons x (* x x))) (list 1 2 3))', '((1 . 1) (2 . 4) (3 . 9))'],
+  ['(assoc 2 (list (cons 1 1) (cons 2 4) (cons 3 9)))', '(2 . 4)'],
+  ['(remove-duplicates (list 1 2 2 3 3 3))', '(1 2 3)'],
+  ['(mapcan (lambda (x) (list x x)) (list 1 2 3))', '(1 1 2 2 3 3)'],
+  ['(let ((x 5)) (setf x 10) x)', '10'],
+  ['(let ((arr (vector 1 2 3))) (setf (aref arr 1) 99) (aref arr 1))', '99'],
+  ['(defun fib (n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))', 'FIB'],
+  ['(fib 10)', '55'],
+  ['(let ((h (make-hash-table))) (setf (gethash :a h) 1) (setf (gethash :b h) 2) (hash-table-count h))', '2'],
+  ['(let ((h (make-hash-table))) (setf (gethash :a h) 1) (remhash :a h) (hash-table-count h))', '0'],
+  ['(format nil "~{~A~}" (list 1 2 3))', '"123"'],
+  ['(format nil "~{~A ~}" (list 1 2 3))', '"1 2 3 "'],
+  ['(with-output-to-string (s) (princ "hello" s))', '"hello"'],
+];
+
+let passed = 0;
+let failed = 0;
+
+for (const [expr, expected] of tests) {
+  try {
+    const result = evalString(expr, env);
+    const actual = formatLisp(result, true);
+    if (actual === expected) {
+      passed++;
+    } else {
+      failed++;
+      console.log(`FAIL: ${expr}`);
+      console.log(`  Expected: ${expected}`);
+      console.log(`  Got:      ${actual}`);
+    }
+  } catch (e) {
+    failed++;
+    console.log(`ERROR: ${expr}`);
+    console.log(`  ${e.message}`);
+  }
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);

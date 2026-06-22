@@ -1,0 +1,22 @@
+{
+  "name": "js-to-lisp",
+  "version": "0.1.0",
+  "description": "A Common Lisp interpreter implemented in JavaScript",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "jslisp": "src/repl.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "repl": "node src/repl.js",
+    "eval": "node src/cli.js"
+  },
+  "keywords": [
+    "lisp",
+    "common-lisp",
+    "interpreter",
+    "language"
+  ],
+  "license": "MIT"
+}
